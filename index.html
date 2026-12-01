@@ -1,0 +1,354 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Brainbox Quarky LED Controller</title>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #0f172a;
+    color: white;
+    min-height: 100vh;
+    padding: 20px;
+}
+
+.container {
+    max-width: 480px;
+    margin: auto;
+    background: #1e293b;
+    padding: 24px;
+    border-radius: 22px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+}
+
+.header {
+    text-align: center;
+    margin-bottom: 22px;
+}
+
+.logo {
+    font-size: 35px;
+}
+
+h1 {
+    margin: 8px 0;
+    font-size: 25px;
+}
+
+.subtitle {
+    color: #94a3b8;
+    font-size: 14px;
+}
+
+.status {
+    background: #334155;
+    border-radius: 12px;
+    padding: 12px;
+    margin: 20px 0;
+    text-align: center;
+    font-size: 14px;
+}
+
+.status-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 7px;
+    background: #f59e0b;
+}
+
+.status.connected .status-dot {
+    background: #22c55e;
+}
+
+.status.error .status-dot {
+    background: #ef4444;
+}
+
+.section {
+    margin-top: 22px;
+}
+
+.section-title {
+    font-weight: bold;
+    margin-bottom: 12px;
+    font-size: 16px;
+}
+
+.color-box {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    background: #334155;
+    padding: 12px;
+    border-radius: 12px;
+}
+
+input[type="color"] {
+    width: 65px;
+    height: 50px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+}
+
+.color-value {
+    font-size: 15px;
+    font-weight: bold;
+}
+
+.quick-colors {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.quick-color {
+    height: 42px;
+    border: 2px solid #475569;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.quick-color:hover {
+    transform: scale(1.06);
+}
+
+button {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 12px;
+    transition: 0.2s;
+}
+
+button:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+}
+
+.primary {
+    background: #3b82f6;
+    color: white;
+}
+
+.clear {
+    background: #475569;
+    color: white;
+}
+
+.matrix {
+    background: #020617;
+    border: 2px solid #334155;
+    padding: 18px;
+    border-radius: 16px;
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+}
+
+.led {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #1e293b;
+    border: 1px solid #334155;
+    transition: background 0.2s, box-shadow 0.2s;
+}
+
+.footer {
+    text-align: center;
+    color: #64748b;
+    margin-top: 22px;
+    font-size: 12px;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="header">
+        <div class="logo">🤖</div>
+        <h1>Brainbox Quarky</h1>
+        <div class="subtitle">Internet LED Controller</div>
+    </div>
+
+    <div class="status" id="status">
+        <span class="status-dot"></span>
+        <span id="statusText">Connecting to MQTT...</span>
+    </div>
+
+    <div class="section">
+        <div class="section-title">Choose LED Colour</div>
+
+        <div class="color-box">
+            <input type="color" id="colorPicker" value="#ff0000">
+            <span class="color-value" id="colorValue">#FF0000</span>
+        </div>
+
+        <div class="quick-colors">
+            <button class="quick-color" style="background:#ff0000" data-color="#ff0000" aria-label="Red"></button>
+            <button class="quick-color" style="background:#00ff00" data-color="#00ff00" aria-label="Green"></button>
+            <button class="quick-color" style="background:#0000ff" data-color="#0000ff" aria-label="Blue"></button>
+            <button class="quick-color" style="background:#ffff00" data-color="#ffff00" aria-label="Yellow"></button>
+            <button class="quick-color" style="background:#ff00ff" data-color="#ff00ff" aria-label="Magenta"></button>
+        </div>
+
+        <button class="primary" id="fillButton">🔆 Fill All LEDs</button>
+        <button class="clear" id="clearButton">⬛ Clear Display</button>
+    </div>
+
+    <div class="section">
+        <div class="section-title">7 × 5 LED Preview</div>
+        <div class="matrix" id="matrix"></div>
+    </div>
+
+    <div class="footer">
+        Brainbox Robotics & STEM Education
+    </div>
+
+</div>
+
+<script>
+const MQTT_URL = "wss://broker.hivemq.com:8884/mqtt";
+const MQTT_TOPIC = "brainbox/quarky/demo92751/led";
+
+const statusBox = document.getElementById("status");
+const statusText = document.getElementById("statusText");
+const colorPicker = document.getElementById("colorPicker");
+const colorValue = document.getElementById("colorValue");
+const fillButton = document.getElementById("fillButton");
+const clearButton = document.getElementById("clearButton");
+const matrix = document.getElementById("matrix");
+
+let selectedColor = "#ff0000";
+let isConnected = false;
+
+// Build 35 LED preview circles
+for (let i = 0; i < 35; i++) {
+    const led = document.createElement("div");
+    led.className = "led";
+    matrix.appendChild(led);
+}
+
+const leds = document.querySelectorAll(".led");
+
+// Update preview
+function updatePreview(color) {
+    leds.forEach(led => {
+        led.style.background = color;
+        led.style.boxShadow = color === "#000000"
+            ? "none"
+            : `0 0 12px ${color}`;
+    });
+}
+
+// MQTT connection
+const client = mqtt.connect(MQTT_URL, {
+    clientId: "BrainboxPhone_" + Math.random().toString(16).slice(2, 10),
+    clean: true,
+    connectTimeout: 10000,
+    reconnectPeriod: 3000
+});
+
+client.on("connect", () => {
+    isConnected = true;
+    statusBox.className = "status connected";
+    statusText.textContent = "Connected to MQTT";
+});
+
+client.on("reconnect", () => {
+    isConnected = false;
+    statusBox.className = "status";
+    statusText.textContent = "Reconnecting...";
+});
+
+client.on("offline", () => {
+    isConnected = false;
+    statusBox.className = "status";
+    statusText.textContent = "Offline";
+});
+
+client.on("error", (error) => {
+    isConnected = false;
+    statusBox.className = "status error";
+    statusText.textContent = "MQTT connection error";
+    console.error("MQTT error:", error);
+});
+
+// Publish command
+function sendColor(color) {
+    if (!isConnected) {
+        alert("MQTT is not connected yet. Please wait.");
+        return;
+    }
+
+    const payload = JSON.stringify({
+        color: color
+    });
+
+    client.publish(MQTT_TOPIC, payload, { qos: 0 }, (error) => {
+        if (error) {
+            console.error("Publish error:", error);
+            alert("Failed to send command.");
+        } else {
+            updatePreview(color);
+        }
+    });
+}
+
+// Color picker
+colorPicker.addEventListener("input", () => {
+    selectedColor = colorPicker.value.toLowerCase();
+    colorValue.textContent = selectedColor.toUpperCase();
+});
+
+// Fill all LEDs
+fillButton.addEventListener("click", () => {
+    sendColor(selectedColor);
+});
+
+// Clear LEDs
+clearButton.addEventListener("click", () => {
+    selectedColor = "#000000";
+    colorPicker.value = selectedColor;
+    colorValue.textContent = selectedColor.toUpperCase();
+    sendColor("#000000");
+});
+
+// Quick colour buttons
+document.querySelectorAll(".quick-color").forEach(button => {
+    button.addEventListener("click", () => {
+        selectedColor = button.dataset.color;
+        colorPicker.value = selectedColor;
+        colorValue.textContent = selectedColor.toUpperCase();
+        sendColor(selectedColor);
+    });
+});
+</script>
+
+</body>
+</html>
