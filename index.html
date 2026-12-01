@@ -3,352 +3,409 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Brainbox Quarky LED Controller</title>
-
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Brainbox Rover Remote</title>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 
 <style>
-* {
-    box-sizing: border-box;
+*{box-sizing:border-box}
+body{
+  margin:0;background:#0b1120;color:#f1f5f9;
+  font-family:Arial,Helvetica,sans-serif;padding:14px;
 }
-
-body {
-    margin: 0;
-    font-family: Arial, Helvetica, sans-serif;
-    background: #0f172a;
-    color: white;
-    min-height: 100vh;
-    padding: 20px;
+.app{max-width:500px;margin:auto}
+.card{
+  background:#172235;border:1px solid #27364d;
+  border-radius:20px;padding:17px;margin-bottom:14px;
 }
-
-.container {
-    max-width: 480px;
-    margin: auto;
-    background: #1e293b;
-    padding: 24px;
-    border-radius: 22px;
-    box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:21px;margin:0}
+.sub{color:#94a3b8;font-size:12px;margin-top:5px}
+.online{
+  font-size:12px;padding:8px 10px;border-radius:20px;
+  background:#374151;color:#fbbf24;
 }
-
-.header {
-    text-align: center;
-    margin-bottom: 22px;
+.online.connected{background:#064e3b;color:#6ee7b7}
+.online.error{background:#7f1d1d;color:#fecaca}
+h2{font-size:15px;margin:0 0 14px}
+.speedrow{display:flex;justify-content:space-between;margin-bottom:10px}
+input[type=range]{width:100%;accent-color:#38bdf8}
+.speedvalue{color:#38bdf8;font-weight:bold}
+.drivearea{display:flex;justify-content:center}
+.pad{
+  width:min(330px,90vw);height:min(330px,90vw);
+  background:#0d1728;border:1px solid #334155;border-radius:50%;
+  position:relative;touch-action:none;user-select:none;
 }
-
-.logo {
-    font-size: 35px;
+.pad:before{
+  content:"";position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%);
+  width:70%;height:70%;border:1px dashed #334155;border-radius:50%;
 }
-
-h1 {
-    margin: 8px 0;
-    font-size: 25px;
+.stick{
+  width:95px;height:95px;border-radius:50%;
+  background:linear-gradient(145deg,#38bdf8,#2563eb);
+  box-shadow:0 6px 25px #2563eb66;
+  position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%);
+  pointer-events:none;
 }
-
-.subtitle {
-    color: #94a3b8;
-    font-size: 14px;
+.padlabel{
+  position:absolute;color:#64748b;font-size:12px;
 }
-
-.status {
-    background: #334155;
-    border-radius: 12px;
-    padding: 12px;
-    margin: 20px 0;
-    text-align: center;
-    font-size: 14px;
+.padlabel.up{top:14%;left:50%;transform:translateX(-50%)}
+.padlabel.down{bottom:14%;left:50%;transform:translateX(-50%)}
+.padlabel.left{left:14%;top:50%;transform:translateY(-50%)}
+.padlabel.right{right:14%;top:50%;transform:translateY(-50%)}
+.controls{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
 }
-
-.status-dot {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    margin-right: 7px;
-    background: #f59e0b;
+.dir{
+  height:62px;background:#26354b;color:white;border:1px solid #40536c;
+  border-radius:15px;font-size:23px;font-weight:bold;
+  touch-action:none;user-select:none;
 }
-
-.status.connected .status-dot {
-    background: #22c55e;
+.dir:active{background:#2563eb}
+.stop{
+  background:#dc2626;color:white;border:0;border-radius:15px;
+  font-weight:bold;font-size:15px;height:62px;
 }
-
-.status.error .status-dot {
-    background: #ef4444;
+.stop:active{background:#991b1b}
+.full{width:100%;padding:13px;border-radius:12px;border:0;font-weight:bold}
+.blue{background:#2563eb;color:white}
+.dark{background:#334155;color:white}
+.colors{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.colorbtn{
+  height:40px;border:2px solid #475569;border-radius:10px;
 }
-
-.section {
-    margin-top: 22px;
+input[type=color]{
+  width:100%;height:45px;border:0;background:none;cursor:pointer;
 }
-
-.section-title {
-    font-weight: bold;
-    margin-bottom: 12px;
-    font-size: 16px;
+.smallgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.statusline{
+  color:#94a3b8;font-size:12px;text-align:center;margin-top:10px;
 }
-
-.color-box {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    background: #334155;
-    padding: 12px;
-    border-radius: 12px;
-}
-
-input[type="color"] {
-    width: 65px;
-    height: 50px;
-    border: none;
-    background: transparent;
-    cursor: pointer;
-}
-
-.color-value {
-    font-size: 15px;
-    font-weight: bold;
-}
-
-.quick-colors {
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
-    gap: 10px;
-    margin-top: 12px;
-}
-
-.quick-color {
-    height: 42px;
-    border: 2px solid #475569;
-    border-radius: 10px;
-    cursor: pointer;
-}
-
-.quick-color:hover {
-    transform: scale(1.06);
-}
-
-button {
-    width: 100%;
-    padding: 15px;
-    border: none;
-    border-radius: 12px;
-    font-size: 15px;
-    font-weight: bold;
-    cursor: pointer;
-    margin-top: 12px;
-    transition: 0.2s;
-}
-
-button:hover {
-    opacity: 0.9;
-    transform: translateY(-1px);
-}
-
-.primary {
-    background: #3b82f6;
-    color: white;
-}
-
-.clear {
-    background: #475569;
-    color: white;
-}
-
-.matrix {
-    background: #020617;
-    border: 2px solid #334155;
-    padding: 18px;
-    border-radius: 16px;
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 8px;
-}
-
-.led {
-    width: 100%;
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: #1e293b;
-    border: 1px solid #334155;
-    transition: background 0.2s, box-shadow 0.2s;
-}
-
-.footer {
-    text-align: center;
-    color: #64748b;
-    margin-top: 22px;
-    font-size: 12px;
-}
-
-button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
+.note{font-size:11px;color:#64748b;text-align:center;margin:14px}
 </style>
 </head>
 
 <body>
+<div class="app">
 
-<div class="container">
+<div class="card">
+<header>
+  <div>
+    <h1>🤖 BRAINBOX ROVER</h1>
+    <div class="sub">REMOTE ROBOT CONTROL</div>
+  </div>
+  <div class="online" id="mqttStatus">CONNECTING</div>
+</header>
+<div class="statusline" id="message">Connecting to MQTT broker...</div>
+</div>
 
-    <div class="header">
-        <div class="logo">🤖</div>
-        <h1>Brainbox Quarky</h1>
-        <div class="subtitle">Internet LED Controller</div>
-    </div>
+<div class="card">
+<h2>⚡ Motor Speed</h2>
+<div class="speedrow">
+  <span>Speed setting</span>
+  <span class="speedvalue" id="speedLabel">40%</span>
+</div>
+<input type="range" min="10" max="70" value="40" id="speedSlider">
+<div class="smallgrid" style="margin-top:12px">
+  <button class="full dark" onclick="setPreset(20)">SLOW</button>
+  <button class="full dark" onclick="setPreset(40)">NORMAL</button>
+</div>
+</div>
 
-    <div class="status" id="status">
-        <span class="status-dot"></span>
-        <span id="statusText">Connecting to MQTT...</span>
-    </div>
+<div class="card">
+<h2>🕹️ Touch Joystick</h2>
+<div class="drivearea">
+  <div class="pad" id="pad">
+    <span class="padlabel up">FORWARD</span>
+    <span class="padlabel down">BACKWARD</span>
+    <span class="padlabel left">LEFT</span>
+    <span class="padlabel right">RIGHT</span>
+    <div class="stick" id="stick"></div>
+  </div>
+</div>
+<div class="statusline">Drag the joystick to drive · Release to stop</div>
+</div>
 
-    <div class="section">
-        <div class="section-title">Choose LED Colour</div>
+<div class="card">
+<h2>🎮 Direction Buttons</h2>
+<div class="controls">
+  <div></div>
+  <button class="dir" data-dir="forward">▲</button>
+  <div></div>
+  <button class="dir" data-dir="left">◀</button>
+  <button class="stop" id="stopBtn">STOP</button>
+  <button class="dir" data-dir="right">▶</button>
+  <div></div>
+  <button class="dir" data-dir="backward">▼</button>
+  <div></div>
+</div>
+<div class="statusline">Press and hold a direction · Release to stop</div>
+</div>
 
-        <div class="color-box">
-            <input type="color" id="colorPicker" value="#ff0000">
-            <span class="color-value" id="colorValue">#FF0000</span>
-        </div>
+<div class="card">
+<h2>🌈 RGB LED Lights</h2>
+<input type="color" id="colorPicker" value="#ff0000">
+<div class="colors">
+  <button class="colorbtn" style="background:#ff0000" data-color="#ff0000"></button>
+  <button class="colorbtn" style="background:#00ff00" data-color="#00ff00"></button>
+  <button class="colorbtn" style="background:#0000ff" data-color="#0000ff"></button>
+  <button class="colorbtn" style="background:#ffff00" data-color="#ffff00"></button>
+  <button class="colorbtn" style="background:#ff00ff" data-color="#ff00ff"></button>
+  <button class="colorbtn" style="background:#ffffff" data-color="#ffffff"></button>
+</div>
+<div class="smallgrid" style="margin-top:12px">
+  <button class="full blue" id="lightBtn">SET LIGHTS</button>
+  <button class="full dark" id="clearLightBtn">LIGHTS OFF</button>
+</div>
+</div>
 
-        <div class="quick-colors">
-            <button class="quick-color" style="background:#ff0000" data-color="#ff0000" aria-label="Red"></button>
-            <button class="quick-color" style="background:#00ff00" data-color="#00ff00" aria-label="Green"></button>
-            <button class="quick-color" style="background:#0000ff" data-color="#0000ff" aria-label="Blue"></button>
-            <button class="quick-color" style="background:#ffff00" data-color="#ffff00" aria-label="Yellow"></button>
-            <button class="quick-color" style="background:#ff00ff" data-color="#ff00ff" aria-label="Magenta"></button>
-        </div>
+<div class="card">
+<h2>🛑 Safety</h2>
+<button class="stop" style="width:100%" id="emergencyBtn">
+  EMERGENCY STOP
+</button>
+<div class="statusline">Emergency stop cancels the current movement.</div>
+</div>
 
-        <button class="primary" id="fillButton">🔆 Fill All LEDs</button>
-        <button class="clear" id="clearButton">⬛ Clear Display</button>
-    </div>
-
-    <div class="section">
-        <div class="section-title">7 × 5 LED Preview</div>
-        <div class="matrix" id="matrix"></div>
-    </div>
-
-    <div class="footer">
-        Brainbox Robotics & STEM Education
-    </div>
+<div class="note">
+Brainbox Robotics · Internet Rover Control<br>
+Keep the rover in a safe open area.
+</div>
 
 </div>
 
 <script>
 const MQTT_URL = "wss://broker.hivemq.com:8884/mqtt";
-const MQTT_TOPIC = "brainbox/quarky/demo92751/led";
+const TOPIC = "brainbox/quarky/demo92751/led";
 
-const statusBox = document.getElementById("status");
-const statusText = document.getElementById("statusText");
-const colorPicker = document.getElementById("colorPicker");
-const colorValue = document.getElementById("colorValue");
-const fillButton = document.getElementById("fillButton");
-const clearButton = document.getElementById("clearButton");
-const matrix = document.getElementById("matrix");
+const statusEl = document.getElementById("mqttStatus");
+const messageEl = document.getElementById("message");
+const speedSlider = document.getElementById("speedSlider");
+const speedLabel = document.getElementById("speedLabel");
+const pad = document.getElementById("pad");
+const stick = document.getElementById("stick");
 
-let selectedColor = "#ff0000";
-let isConnected = false;
+let connected = false;
+let speed = Number(speedSlider.value);
+let joystickActive = false;
+let joystickX = 0;
+let joystickY = 0;
+let driveTimer = null;
+let heldDirection = null;
+let holdTimer = null;
+let lastDrive = "";
 
-// Build 35 LED preview circles
-for (let i = 0; i < 35; i++) {
-    const led = document.createElement("div");
-    led.className = "led";
-    matrix.appendChild(led);
+const client = mqtt.connect(MQTT_URL,{
+  clientId:"BrainboxRover_"+Math.random().toString(16).slice(2,10),
+  clean:true,
+  connectTimeout:10000,
+  reconnectPeriod:3000
+});
+
+client.on("connect",()=>{
+  connected=true;
+  statusEl.textContent="ONLINE";
+  statusEl.className="online connected";
+  messageEl.textContent="MQTT connected · Rover ready";
+});
+
+client.on("reconnect",()=>{
+  connected=false;
+  statusEl.textContent="RECONNECTING";
+  statusEl.className="online";
+  messageEl.textContent="Reconnecting to broker...";
+  stopLocal();
+});
+
+client.on("offline",()=>{
+  connected=false;
+  statusEl.textContent="OFFLINE";
+  statusEl.className="online error";
+  messageEl.textContent="Connection lost";
+  stopLocal();
+});
+
+client.on("error",()=>{
+  connected=false;
+  statusEl.textContent="ERROR";
+  statusEl.className="online error";
+  messageEl.textContent="MQTT error";
+  stopLocal();
+});
+
+function publish(data){
+  if(!connected)return;
+  client.publish(TOPIC,JSON.stringify(data),{qos:0});
 }
 
-const leds = document.querySelectorAll(".led");
-
-// Update preview
-function updatePreview(color) {
-    leds.forEach(led => {
-        led.style.background = color;
-        led.style.boxShadow = color === "#000000"
-            ? "none"
-            : `0 0 12px ${color}`;
-    });
+function stopLocal(){
+  joystickActive=false;
+  heldDirection=null;
+  clearInterval(driveTimer);
+  clearInterval(holdTimer);
+  driveTimer=null;
+  holdTimer=null;
+  lastDrive="";
+  resetStick();
 }
 
-// MQTT connection
-const client = mqtt.connect(MQTT_URL, {
-    clientId: "BrainboxPhone_" + Math.random().toString(16).slice(2, 10),
-    clean: true,
-    connectTimeout: 10000,
-    reconnectPeriod: 3000
-});
-
-client.on("connect", () => {
-    isConnected = true;
-    statusBox.className = "status connected";
-    statusText.textContent = "Connected to MQTT";
-});
-
-client.on("reconnect", () => {
-    isConnected = false;
-    statusBox.className = "status";
-    statusText.textContent = "Reconnecting...";
-});
-
-client.on("offline", () => {
-    isConnected = false;
-    statusBox.className = "status";
-    statusText.textContent = "Offline";
-});
-
-client.on("error", (error) => {
-    isConnected = false;
-    statusBox.className = "status error";
-    statusText.textContent = "MQTT connection error";
-    console.error("MQTT error:", error);
-});
-
-// Publish command
-function sendColor(color) {
-    if (!isConnected) {
-        alert("MQTT is not connected yet. Please wait.");
-        return;
-    }
-
-    const payload = JSON.stringify({
-        color: color
-    });
-
-    client.publish(MQTT_TOPIC, payload, { qos: 0 }, (error) => {
-        if (error) {
-            console.error("Publish error:", error);
-            alert("Failed to send command.");
-        } else {
-            updatePreview(color);
-        }
-    });
+function stopRover(){
+  stopLocal();
+  publish({type:"stop"});
 }
 
-// Color picker
-colorPicker.addEventListener("input", () => {
-    selectedColor = colorPicker.value.toLowerCase();
-    colorValue.textContent = selectedColor.toUpperCase();
+function setPreset(value){
+  speed=value;
+  speedSlider.value=value;
+  speedLabel.textContent=value+"%";
+  publish({type:"speed",speed:value});
+}
+
+speedSlider.addEventListener("input",()=>{
+  speed=Number(speedSlider.value);
+  speedLabel.textContent=speed+"%";
+  publish({type:"speed",speed:speed});
 });
 
-// Fill all LEDs
-fillButton.addEventListener("click", () => {
-    sendColor(selectedColor);
+function directionCommand(dir){
+  publish({type:"drive",direction:dir,speed:speed});
+}
+
+function startDirection(dir){
+  if(!connected)return;
+  stopLocal();
+  heldDirection=dir;
+  directionCommand(dir);
+  holdTimer=setInterval(()=>{
+    if(heldDirection)directionCommand(heldDirection);
+  },250);
+}
+
+function endDirection(){
+  if(heldDirection){
+    stopRover();
+  }
+}
+
+document.querySelectorAll(".dir").forEach(btn=>{
+  const dir=btn.dataset.dir;
+  btn.addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    startDirection(dir);
+  });
+  btn.addEventListener("pointerup",endDirection);
+  btn.addEventListener("pointerleave",endDirection);
+  btn.addEventListener("pointercancel",endDirection);
 });
 
-// Clear LEDs
-clearButton.addEventListener("click", () => {
-    selectedColor = "#000000";
-    colorPicker.value = selectedColor;
-    colorValue.textContent = selectedColor.toUpperCase();
-    sendColor("#000000");
+document.getElementById("stopBtn").onclick=stopRover;
+document.getElementById("emergencyBtn").onclick=stopRover;
+
+// Joystick
+function resetStick(){
+  stick.style.left="50%";
+  stick.style.top="50%";
+}
+
+function updateJoystick(e){
+  const rect=pad.getBoundingClientRect();
+  const cx=rect.width/2;
+  const cy=rect.height/2;
+  const max=rect.width*0.32;
+  let x=e.clientX-rect.left-cx;
+  let y=e.clientY-rect.top-cy;
+  const d=Math.sqrt(x*x+y*y);
+  if(d>max){
+    x=x/d*max;
+    y=y/d*max;
+  }
+  stick.style.left=(cx+x)+"px";
+  stick.style.top=(cy+y)+"px";
+
+  joystickX=x/max;
+  joystickY=-y/max;
+}
+
+function joystickDrive(){
+  let throttle=joystickY;
+  let turn=joystickX;
+
+  if(Math.abs(throttle)<0.12)throttle=0;
+  if(Math.abs(turn)<0.12)turn=0;
+
+  let left=throttle+turn;
+  let right=throttle-turn;
+
+  const peak=Math.max(1,Math.abs(left),Math.abs(right));
+  left=left/peak*speed;
+  right=right/peak*speed;
+
+  left=Math.round(left);
+  right=Math.round(right);
+
+  const key=left+","+right;
+  if(key!==lastDrive){
+    lastDrive=key;
+    publish({type:"drive",left:left,right:right});
+  }
+}
+
+pad.addEventListener("pointerdown",e=>{
+  if(!connected)return;
+  joystickActive=true;
+  pad.setPointerCapture(e.pointerId);
+  updateJoystick(e);
+  joystickDrive();
+  driveTimer=setInterval(joystickDrive,200);
 });
 
-// Quick colour buttons
-document.querySelectorAll(".quick-color").forEach(button => {
-    button.addEventListener("click", () => {
-        selectedColor = button.dataset.color;
-        colorPicker.value = selectedColor;
-        colorValue.textContent = selectedColor.toUpperCase();
-        sendColor(selectedColor);
-    });
+pad.addEventListener("pointermove",e=>{
+  if(!joystickActive)return;
+  updateJoystick(e);
+});
+
+function releaseJoystick(){
+  if(!joystickActive)return;
+  stopRover();
+}
+pad.addEventListener("pointerup",releaseJoystick);
+pad.addEventListener("pointercancel",releaseJoystick);
+
+// RGB LEDs
+const colorPicker=document.getElementById("colorPicker");
+
+function sendColor(color){
+  publish({type:"color",color:color});
+}
+
+document.getElementById("lightBtn").onclick=()=>{
+  sendColor(colorPicker.value);
+};
+
+document.getElementById("clearLightBtn").onclick=()=>{
+  sendColor("#000000");
+};
+
+document.querySelectorAll("[data-color]").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    colorPicker.value=btn.dataset.color;
+    sendColor(btn.dataset.color);
+  });
+});
+
+// Stop on page hiding
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)stopRover();
+});
+
+window.addEventListener("beforeunload",()=>{
+  stopRover();
+  if(client.connected)client.end();
 });
 </script>
-
 </body>
 </html>
