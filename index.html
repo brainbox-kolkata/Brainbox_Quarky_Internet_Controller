@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -65,6 +64,15 @@ button:active {
     background: #e53935;
 }
 
+input[type=number] {
+    width: 70px;
+    padding: 6px;
+    border: 0;
+    border-radius: 8px;
+    font-size: 16px;
+    text-align: center;
+}
+
 input[type=range] {
     width: 85%;
 }
@@ -120,7 +128,7 @@ input[type=color] {
         <div id="stick"></div>
     </div>
 
-    <p>Touch and move to control your rover</p>
+    <p>Touch and move, or use the keyboard arrow keys</p>
 </div>
 
 <div class="panel">
@@ -142,17 +150,31 @@ input[type=color] {
 </div>
 
 <div class="panel">
+    <h2>🦾 Pick &amp; Place</h2>
+
+    <button class="go" onclick="sendGripper('pick')">⬇ PICK</button>
+    <button onclick="sendGripper('place')">⬆ PLACE</button>
+
+    <p>
+        Pick angle
+        <input type="number" id="pickAngle" min="0" max="180" value="40">
+        Place angle
+        <input type="number" id="placeAngle" min="0" max="180" value="90">
+    </p>
+</div>
+
+<div class="panel">
     <h2>Speed Control</h2>
 
     <input
         id="speed"
         type="range"
         min="10"
-        max="60"
-        value="40"
+        max="100"
+        value="100"
     >
 
-    <p>Speed: <span id="speedValue">40</span>%</p>
+    <p>Speed: <span id="speedValue">100</span>%</p>
 </div>
 
 <div class="panel">
@@ -226,7 +248,7 @@ function publish(data) {
 // SPEED CONTROL
 // =====================================
 
-let speed = 40;
+let speed = 100;
 
 document.getElementById("speed").addEventListener(
     "input",
@@ -242,6 +264,21 @@ document.getElementById("speed").addEventListener(
         });
     }
 );
+
+// =====================================
+// PICK AND PLACE
+// =====================================
+
+function sendGripper(action) {
+    const angle = Number(document.getElementById(action + "Angle").value);
+
+    emergencyStop();
+
+    publish({
+        type: action,
+        angle: Math.max(0, Math.min(180, angle))
+    });
+}
 
 // =====================================
 // LED CONTROL
@@ -320,6 +357,33 @@ function releaseDirection() {
 );
 
 // =====================================
+// KEYBOARD ARROW KEYS
+// =====================================
+
+const KEYS = {
+    ArrowUp: "forward",
+    ArrowDown: "backward",
+    ArrowLeft: "left",
+    ArrowRight: "right"
+};
+
+window.addEventListener("keydown", event => {
+    const direction = KEYS[event.key];
+
+    if (!direction || event.target.type === "number") return;
+
+    event.preventDefault();
+
+    if (!event.repeat) startDirection(direction);
+});
+
+window.addEventListener("keyup", event => {
+    const direction = KEYS[event.key];
+
+    if (direction && direction === activeDirection) releaseDirection();
+});
+
+// =====================================
 // RESPONSIVE JOYSTICK
 // =====================================
 
@@ -364,7 +428,8 @@ function sendJoystick(force = false) {
     publish({
         type: "drive",
         left: left,
-        right: right
+        right: right,
+        speed: speed
     });
 }
 
