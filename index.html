@@ -3,523 +3,292 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Brainbox Rover Controller</title>
-
+<title>Brainbox Rover Dashboard</title>
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-
 <style>
-* {
-    box-sizing: border-box;
-}
-
-body {
-    margin: 0;
-    padding: 18px;
-    font-family: Arial, sans-serif;
-    background: #101827;
-    color: white;
-    text-align: center;
-}
-
-h1 {
-    color: #42d9ff;
-}
-
-.panel {
-    background: #1d2a3c;
-    border-radius: 16px;
-    padding: 18px;
-    margin: 15px auto;
-    max-width: 460px;
-}
-
-.status {
-    color: #ffca55;
-    font-weight: bold;
-}
-
-button {
-    border: 0;
-    border-radius: 12px;
-    padding: 15px 20px;
-    margin: 5px;
-    font-size: 16px;
-    font-weight: bold;
-    cursor: pointer;
-    color: white;
-    background: #2679df;
-    touch-action: none;
-    user-select: none;
-}
-
-button:active {
-    transform: scale(0.96);
-}
-
-.go {
-    background: #159b69;
-}
-
-.stop {
-    background: #e53935;
-}
-
-input[type=number] {
-    width: 70px;
-    padding: 6px;
-    border: 0;
-    border-radius: 8px;
-    font-size: 16px;
-    text-align: center;
-}
-
-input[type=range] {
-    width: 85%;
-}
-
-input[type=color] {
-    width: 90px;
-    height: 50px;
-    border: none;
-    background: transparent;
-}
-
-#joystick {
-    width: 230px;
-    height: 230px;
-    background: #30435c;
-    border-radius: 50%;
-    margin: 20px auto;
-    position: relative;
-    touch-action: none;
-    border: 4px solid #42d9ff;
-    user-select: none;
-}
-
-#stick {
-    width: 75px;
-    height: 75px;
-    border-radius: 50%;
-    background: #42d9ff;
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    box-shadow: 0 0 18px #42d9ff;
-    pointer-events: none;
-}
+:root{--bg:#f3f5f9;--card:#fff;--ink:#172033;--muted:#667085;--line:#e4e7ee;--brand:#2457d6;--ok:#12855a;--bad:#c9302c;--warn:#a86400}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#111a2e;color:#fff}
+.bar,main{max-width:980px;margin:0 auto;padding:16px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{font-size:20px;margin:0}
+header small{color:#a9b4cc}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:#fff;color:var(--muted);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600}
+.chip::before{content:"●";margin-right:6px}
+.chip.ok{color:var(--ok)}.chip.bad{color:var(--bad)}.chip.warn{color:var(--warn)}
+main{display:grid;gap:16px;grid-template-columns:1.2fr 1fr;align-items:start}
+.col{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 14px}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;padding:12px;cursor:pointer;user-select:none;-webkit-user-select:none}
+button:hover{border-color:var(--brand)}
+button:active,button.held{background:var(--brand);border-color:var(--brand);color:#fff}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.drive{display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:center}
+#joystick{width:200px;height:200px;border-radius:50%;background:#eef1f7;border:1px solid var(--line);position:relative;touch-action:none}
+#stick{width:68px;height:68px;border-radius:50%;background:var(--brand);box-shadow:0 6px 14px #2457d655;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+.pad{display:grid;grid-template-columns:repeat(3,64px);grid-auto-rows:64px;gap:8px}
+.pad button{font-size:20px;touch-action:none;padding:0}
+#forward{grid-area:1/2}#left{grid-area:2/1}#halt{grid-area:2/2;font-size:13px}#right{grid-area:2/3}#backward{grid-area:3/2}
+.hint{color:var(--muted);font-size:13px;margin:14px 0 0;text-align:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:13px;color:var(--muted);margin-top:12px}
+input[type=number]{width:100%;margin-top:4px;padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit}
+input[type=range]{width:100%;accent-color:var(--brand)}
+.value{font-size:30px;font-weight:700;margin-bottom:6px}
+.swatches{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.swatches button{width:36px;height:36px;border-radius:50%;padding:0}
+input[type=color]{width:46px;height:38px;border:0;background:none;padding:0}
+#estop{width:100%;background:var(--bad);border-color:var(--bad);color:#fff;font-size:18px;padding:18px;letter-spacing:.05em}
+#log{list-style:none;margin:0;padding:0;font-size:13px;max-height:140px;overflow:auto;color:var(--muted)}
+#log li{padding:5px 0;border-bottom:1px solid var(--line)}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.col{display:contents}#activity{order:1}}
 </style>
 </head>
-
 <body>
-
-<h1>⚡ BRAINBOX ROVER</h1>
-<p>Remote Quarky Controller</p>
-
-<div class="panel">
-    MQTT Status:
-    <span id="status" class="status">Connecting...</span>
-</div>
-
-<div class="panel">
-    <h2>🕹️ Joystick</h2>
-
-    <div id="joystick">
-        <div id="stick"></div>
+<header>
+  <div class="bar">
+    <div><h1>Brainbox Rover</h1><small>Quarky remote control dashboard</small></div>
+    <div class="chips">
+      <span id="broker" class="chip warn">Broker: connecting</span>
+      <span id="rover" class="chip bad">Rover: offline</span>
     </div>
+  </div>
+</header>
 
-    <p>Touch and move, or use the keyboard arrow keys</p>
-</div>
+<main>
+  <div class="col">
+    <section class="card">
+      <h2>Drive</h2>
+      <div class="drive">
+        <div id="joystick"><div id="stick"></div></div>
+        <div class="pad">
+          <button id="forward" aria-label="Forward">▲</button>
+          <button id="left" aria-label="Left">◀</button>
+          <button id="halt">STOP</button>
+          <button id="right" aria-label="Right">▶</button>
+          <button id="backward" aria-label="Backward">▼</button>
+        </div>
+      </div>
+      <p class="hint">Hold to move. Arrow keys drive, space bar stops.</p>
+    </section>
+    <button id="estop">EMERGENCY STOP</button>
+    <section class="card" id="activity">
+      <h2>Activity</h2>
+      <ul id="log"></ul>
+    </section>
+  </div>
 
-<div class="panel">
-    <h2>Direction Control</h2>
-
-    <div>
-        <button id="forward" class="go">▲ Forward</button>
-    </div>
-
-    <div>
-        <button id="left">◀ Left</button>
-        <button id="stop" class="stop">STOP</button>
-        <button id="right">Right ▶</button>
-    </div>
-
-    <div>
-        <button id="backward">▼ Backward</button>
-    </div>
-</div>
-
-<div class="panel">
-    <h2>🦾 Pick &amp; Place</h2>
-
-    <button class="go" onclick="sendGripper('pick')">⬇ PICK</button>
-    <button onclick="sendGripper('place')">⬆ PLACE</button>
-
-    <p>
-        Pick angle
-        <input type="number" id="pickAngle" min="0" max="180" value="40">
-        Place angle
-        <input type="number" id="placeAngle" min="0" max="180" value="90">
-    </p>
-</div>
-
-<div class="panel">
-    <h2>Speed Control</h2>
-
-    <input
-        id="speed"
-        type="range"
-        min="10"
-        max="100"
-        value="100"
-    >
-
-    <p>Speed: <span id="speedValue">100</span>%</p>
-</div>
-
-<div class="panel">
-    <h2>💡 LED Control</h2>
-
-    <input type="color" id="color" value="#ff0000">
-    <br>
-
-    <button onclick="sendColor()">Set Colour</button>
-</div>
-
-<div class="panel">
-    <button class="stop" onclick="emergencyStop()">
-        EMERGENCY STOP
-    </button>
-</div>
+  <div class="col">
+    <section class="card">
+      <h2>Pick &amp; Place</h2>
+      <div class="two">
+        <button class="primary" id="pick">Pick</button>
+        <button class="primary" id="place">Place</button>
+        <label>Pick angle<input type="number" id="pickAngle" min="0" max="180" value="40"></label>
+        <label>Place angle<input type="number" id="placeAngle" min="0" max="180" value="90"></label>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Speed</h2>
+      <div class="value"><span id="speedValue">100</span>%</div>
+      <input id="speed" type="range" min="10" max="100" value="100">
+    </section>
+    <section class="card">
+      <h2>LED matrix</h2>
+      <div class="swatches">
+        <button data-color="#ff0000" style="background:#ff0000" aria-label="Red"></button>
+        <button data-color="#00ff00" style="background:#00ff00" aria-label="Green"></button>
+        <button data-color="#0000ff" style="background:#0000ff" aria-label="Blue"></button>
+        <button data-color="#ffffff" style="background:#ffffff" aria-label="White"></button>
+        <input type="color" id="color" value="#ff8800" aria-label="Custom colour">
+        <button data-color="#000000" style="width:auto;border-radius:10px;padding:0 12px">Off</button>
+      </div>
+    </section>
+  </div>
+</main>
 
 <script>
-
-// =====================================
-// MQTT CONNECTION
-// =====================================
-
 const TOPIC = "brainbox/quarky/demo92751/led";
+const STATUS_TOPIC = TOPIC + "/status";
+const $ = id => document.getElementById(id);
 
-const client = mqtt.connect(
-    "wss://broker.hivemq.com:8884/mqtt",
-    {
-        clientId:
-            "BrainboxWeb" +
-            Math.random().toString(16).slice(2),
+function chip(id, text, state) {
+  $(id).textContent = text;
+  $(id).className = "chip " + state;
+}
 
-        clean: true,
-        connectTimeout: 10000,
-        reconnectPeriod: 2000,
-        keepalive: 30
-    }
-);
+function log(text) {
+  const item = document.createElement("li");
+  item.textContent = new Date().toLocaleTimeString() + "  " + text;
+  $("log").prepend(item);
+  while ($("log").children.length > 30) $("log").lastChild.remove();
+}
 
-const statusText = document.getElementById("status");
+// ---------- MQTT ----------
+const client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt", {
+  clientId: "BrainboxWeb" + Math.random().toString(16).slice(2),
+  clean: true, connectTimeout: 10000, reconnectPeriod: 2000, keepalive: 30
+});
+
+let lastSeen = 0;
 
 client.on("connect", () => {
-    statusText.textContent = "Connected";
-    statusText.style.color = "#38df91";
+  chip("broker", "Broker: connected", "ok");
+  client.subscribe(STATUS_TOPIC);
+});
+client.on("reconnect", () => chip("broker", "Broker: reconnecting", "warn"));
+client.on("offline", () => chip("broker", "Broker: offline", "bad"));
+client.on("error", error => log("Connection error: " + error.message));
+
+client.on("message", (topic, message) => {
+  if (topic !== STATUS_TOPIC) return;
+  let data;
+  try { data = JSON.parse(message.toString()); } catch { return; }
+  lastSeen = Date.now();
+  chip("rover", "Rover: online", "ok");
+  if (data.gripper) log("Rover moved gripper: " + data.gripper + " " + data.angle + "°");
+  if (data.error) log("Rover error: " + data.error);
 });
 
-client.on("offline", () => {
-    statusText.textContent = "Offline";
-    statusText.style.color = "#ff5252";
-});
-
-client.on("reconnect", () => {
-    statusText.textContent = "Reconnecting...";
-});
-
-client.on("error", error => {
-    console.log("MQTT error:", error);
-});
+setInterval(() => {
+  if (Date.now() - lastSeen > 8000) chip("rover", "Rover: offline", "bad");
+}, 1000);
 
 function publish(data) {
-    if (!client.connected) return;
-
-    client.publish(
-        TOPIC,
-        JSON.stringify(data),
-        {qos: 0, retain: false}
-    );
+  if (!client.connected) return;
+  client.publish(TOPIC, JSON.stringify(data), { qos: 0, retain: false });
 }
 
-// =====================================
-// SPEED CONTROL
-// =====================================
-
+// ---------- Speed ----------
 let speed = 100;
+$("speed").addEventListener("input", event => {
+  speed = Number(event.target.value);
+  $("speedValue").textContent = speed;
+  publish({ type: "speed", speed });
+});
 
-document.getElementById("speed").addEventListener(
-    "input",
-    event => {
-        speed = Number(event.target.value);
-
-        document.getElementById("speedValue")
-            .textContent = speed;
-
-        publish({
-            type: "speed",
-            speed: speed
-        });
-    }
-);
-
-// =====================================
-// PICK AND PLACE
-// =====================================
-
-function sendGripper(action) {
-    const angle = Number(document.getElementById(action + "Angle").value);
-
-    emergencyStop();
-
-    publish({
-        type: action,
-        angle: Math.max(0, Math.min(180, angle))
-    });
-}
-
-// =====================================
-// LED CONTROL
-// =====================================
-
-function sendColor() {
-    publish({
-        type: "color",
-        color: document.getElementById("color").value
-    });
-}
-
-// =====================================
-// EMERGENCY STOP
-// =====================================
-
-function emergencyStop() {
-    clearInterval(buttonTimer);
-    buttonTimer = null;
-
-    activeDirection = null;
-
-    resetJoystick();
-    publish({type: "stop"});
-}
-
-// =====================================
-// DIRECTION BUTTONS
-// =====================================
-
-let buttonTimer = null;
+// ---------- Direction buttons and arrow keys ----------
+const DIRECTIONS = ["forward", "backward", "left", "right"];
+let driveTimer = null;
 let activeDirection = null;
 
 function startDirection(direction) {
-    clearInterval(buttonTimer);
+  clearDirection();
+  activeDirection = direction;
+  $(direction).classList.add("held");
+  const send = () => publish({ type: "drive", direction, speed });
+  send();
+  driveTimer = setInterval(send, 150);
+}
 
-    activeDirection = direction;
-
-    function send() {
-        publish({
-            type: "drive",
-            direction: direction,
-            speed: speed
-        });
-    }
-
-    send();
-
-    buttonTimer = setInterval(send, 150);
+function clearDirection() {
+  clearInterval(driveTimer);
+  if (activeDirection) $(activeDirection).classList.remove("held");
+  activeDirection = null;
 }
 
 function releaseDirection() {
-    clearInterval(buttonTimer);
-    buttonTimer = null;
-
-    activeDirection = null;
-
-    publish({type: "stop"});
+  if (!activeDirection) return;
+  clearDirection();
+  publish({ type: "stop" });
 }
 
-["forward", "backward", "left", "right"].forEach(
-    direction => {
+DIRECTIONS.forEach(direction => {
+  const button = $(direction);
+  button.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    startDirection(direction);
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(
+    name => button.addEventListener(name, releaseDirection));
+});
 
-        const button = document.getElementById(direction);
-
-        button.addEventListener("pointerdown", event => {
-            event.preventDefault();
-            button.setPointerCapture(event.pointerId);
-            startDirection(direction);
-        });
-
-        button.addEventListener("pointerup", releaseDirection);
-        button.addEventListener("pointercancel", releaseDirection);
-        button.addEventListener("lostpointercapture", releaseDirection);
-    }
-);
-
-// =====================================
-// KEYBOARD ARROW KEYS
-// =====================================
-
-const KEYS = {
-    ArrowUp: "forward",
-    ArrowDown: "backward",
-    ArrowLeft: "left",
-    ArrowRight: "right"
-};
+const KEYS = { ArrowUp: "forward", ArrowDown: "backward", ArrowLeft: "left", ArrowRight: "right" };
 
 window.addEventListener("keydown", event => {
-    const direction = KEYS[event.key];
-
-    if (!direction || event.target.type === "number") return;
-
-    event.preventDefault();
-
-    if (!event.repeat) startDirection(direction);
+  if (event.code === "Space") { event.preventDefault(); stopAll(); return; }
+  const direction = KEYS[event.key];
+  if (!direction || event.target.type === "number") return;
+  event.preventDefault();
+  if (!event.repeat) startDirection(direction);
 });
 
 window.addEventListener("keyup", event => {
-    const direction = KEYS[event.key];
-
-    if (direction && direction === activeDirection) releaseDirection();
+  if (KEYS[event.key] && KEYS[event.key] === activeDirection) releaseDirection();
 });
 
-// =====================================
-// RESPONSIVE JOYSTICK
-// =====================================
+// ---------- Joystick ----------
+const joystick = $("joystick");
+const stick = $("stick");
+let joyActive = false, joyTimer = null, joyX = 0, joyY = 0;
 
-const joystick = document.getElementById("joystick");
-const stick = document.getElementById("stick");
-
-let active = false;
-let joystickTimer = null;
-
-let joystickX = 0;
-let joystickY = 0;
-
-let lastLeft = null;
-let lastRight = null;
-
-function sendJoystick(force = false) {
-
-    if (!client.connected || !active) return;
-
-    let left = joystickY + joystickX;
-    let right = joystickY - joystickX;
-
-    const maximum = Math.max(
-        100,
-        Math.abs(left),
-        Math.abs(right)
-    );
-
-    left = Math.round(left * 100 / maximum);
-    right = Math.round(right * 100 / maximum);
-
-    // Do not send unchanged values on pointer events.
-    if (
-        !force &&
-        left === lastLeft &&
-        right === lastRight
-    ) return;
-
-    lastLeft = left;
-    lastRight = right;
-
-    publish({
-        type: "drive",
-        left: left,
-        right: right,
-        speed: speed
-    });
+function sendJoystick() {
+  let left = joyY + joyX, right = joyY - joyX;
+  const max = Math.max(100, Math.abs(left), Math.abs(right));
+  publish({ type: "drive", left: Math.round(left * 100 / max), right: Math.round(right * 100 / max), speed });
 }
 
 function moveStick(event) {
-
-    const rect = joystick.getBoundingClientRect();
-
-    const centerX = rect.width / 2;
-    const centerY = rect.height / 2;
-
-    let x = event.clientX - rect.left - centerX;
-    let y = event.clientY - rect.top - centerY;
-
-    const radius = 75;
-
-    const distance = Math.sqrt(x*x + y*y);
-
-    if (distance > radius) {
-        x = x / distance * radius;
-        y = y / distance * radius;
-    }
-
-    stick.style.left = (centerX + x) + "px";
-    stick.style.top = (centerY + y) + "px";
-
-    joystickX = (x / radius) * 100;
-    joystickY = (-y / radius) * 100;
-
-    sendJoystick();
+  const rect = joystick.getBoundingClientRect();
+  const radius = rect.width * 0.33;
+  let x = event.clientX - rect.left - rect.width / 2;
+  let y = event.clientY - rect.top - rect.height / 2;
+  const distance = Math.hypot(x, y);
+  if (distance > radius) { x *= radius / distance; y *= radius / distance; }
+  stick.style.left = "calc(50% + " + x + "px)";
+  stick.style.top = "calc(50% + " + y + "px)";
+  joyX = x / radius * 100;
+  joyY = -y / radius * 100;
 }
 
 function resetJoystick() {
-
-    if (!active) return;
-
-    active = false;
-
-    clearInterval(joystickTimer);
-    joystickTimer = null;
-
-    joystickX = 0;
-    joystickY = 0;
-
-    lastLeft = null;
-    lastRight = null;
-
-    stick.style.left = "50%";
-    stick.style.top = "50%";
-
-    publish({type: "stop"});
+  if (!joyActive) return;
+  joyActive = false;
+  clearInterval(joyTimer);
+  stick.style.left = stick.style.top = "50%";
+  publish({ type: "stop" });
 }
 
 joystick.addEventListener("pointerdown", event => {
-
-    event.preventDefault();
-
-    active = true;
-
-    joystick.setPointerCapture(event.pointerId);
-
-    moveStick(event);
-
-    clearInterval(joystickTimer);
-
-    joystickTimer = setInterval(() => {
-        sendJoystick(true);
-    }, 100);
+  event.preventDefault();
+  joyActive = true;
+  joystick.setPointerCapture(event.pointerId);
+  moveStick(event);
+  sendJoystick();
+  clearInterval(joyTimer);
+  joyTimer = setInterval(sendJoystick, 100);
 });
+joystick.addEventListener("pointermove", event => { if (joyActive) moveStick(event); });
+["pointerup", "pointercancel", "lostpointercapture"].forEach(
+  name => joystick.addEventListener(name, resetJoystick));
 
-joystick.addEventListener("pointermove", event => {
+// ---------- Stop, gripper, LEDs ----------
+function stopAll() {
+  clearDirection();
+  resetJoystick();
+  publish({ type: "stop" });
+}
 
-    if (!active) return;
+$("estop").addEventListener("click", () => { stopAll(); log("Emergency stop sent"); });
+$("halt").addEventListener("click", stopAll);
 
-    moveStick(event);
-});
+["pick", "place"].forEach(action => $(action).addEventListener("click", () => {
+  const angle = Math.max(0, Math.min(180, Number($(action + "Angle").value)));
+  stopAll();
+  publish({ type: action, angle });
+  log("Sent " + action + " " + angle + "°" + (client.connected ? "" : " (not connected)"));
+}));
 
-joystick.addEventListener("pointerup", resetJoystick);
-joystick.addEventListener("pointercancel", resetJoystick);
-joystick.addEventListener("lostpointercapture", resetJoystick);
+document.querySelectorAll("[data-color]").forEach(button =>
+  button.addEventListener("click", () => publish({ type: "color", color: button.dataset.color })));
+$("color").addEventListener("change", event => publish({ type: "color", color: event.target.value }));
 
-window.addEventListener("blur", () => {
-    resetJoystick();
-    releaseDirection();
-});
-
-window.addEventListener("beforeunload", () => {
-    publish({type: "stop"});
-});
-
+window.addEventListener("blur", () => { releaseDirection(); resetJoystick(); });
+window.addEventListener("beforeunload", () => publish({ type: "stop" }));
 </script>
-
 </body>
 </html>
